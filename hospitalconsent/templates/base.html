@@ -19,5 +19,5 @@ button.alt{background:#fff;color:var(--ink);border:1px solid #c5ced8}button.bad{
 .flash.m{background:#e3f4ea;color:#14532d}.flash.e{background:#fde8e6;color:#7a1710}code{font:13px ui-monospace,monospace;background:#eef2f6;padding:1px 5px;border-radius:4px;word-break:break-all}
 .bar{height:8px;background:#e3e9ef;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 </style></head><body>
-<nav><b>Consent console</b><a href="/">Overview</a><a href="/register">Register</a><a href="/patients">Patients</a><a href="/propagation">Propagation</a><a href="/audit">Audit</a><a href="/assessment">Gap assessment</a><span>{{ user }}</span></nav>
+<nav><b>Consent console</b><a href="/">Overview</a><a href="/register">Register</a><a href="/patients">Patients</a><a href="/propagation">Propagation</a><a href="/audit">Audit</a><a href="/assessment">Gap assessment</a><a href="/keys">API keys</a><span>{{ user }}</span></nav>
 <main>{% if msg %}<div class="flash m">{{ msg }}</div>{% endif %}{% if err %}<div class="flash e">{{ err }}</div>{% endif %}{% block body %}{% endblock %}</main></body></html>

@@ -24,7 +24,18 @@ python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/uvicorn hospitalconsent.app:app --port 8000
 ```
 
-Console: http://localhost:8000 (HTTP Basic, any username). The API key and console password are generated into `data/keys.json` (gitignored) on first run, or set `HDP_API_KEY` and `HDP_ADMIN_PASSWORD`. `HDP_DB` points at another SQLite file.
+Console: http://localhost:8000 (HTTP Basic, any username). Set `HDP_ADMIN_PASSWORD` (copy `.env.example` to `.env`), or one is generated into `data/keys.json` (gitignored) for local use. `HDP_DB` points at another SQLite file.
+
+Create API keys for the systems that call the ledger, one per integration:
+
+```bash
+.venv/bin/python -m hospitalconsent.apikeys create "billing system" --scope check   # check | consent | admin
+```
+
+## Make it yours: keys and plugins
+
+- **API keys** are named, scoped (`check` < `consent` < `admin`) and revocable, created in the console (**API keys**) or with the CLI above. Only a hash is stored.
+- **Delivery transports** are plugins. Register a function for your SMS provider, queue or vendor API and set `HDP_PLUGINS=your_pkg.module`; credentials come from `HDP_PLUGIN_*` environment variables. See **[docs/PLUGINS.md](docs/PLUGINS.md)** and `examples/log_transport.py`.
 
 Demo of "withdraw marketing consent and watch the CRM stop":
 
@@ -34,7 +45,7 @@ CRM_SECRET=<secret> HDP_URL=http://127.0.0.1:8000 .venv/bin/python -m hospitalco
 # then record and withdraw consent for DEMO-0001 / marketing_sms in the console and watch the CRM log
 ```
 
-## API (Bearer `HDP_API_KEY`)
+## API (Bearer, with a key from the console or CLI)
 
 ```
 GET  /api/v1/check?principal=UHID&purpose=code[&emergency=true]   -> {allowed, basis, reason, ...}
@@ -44,7 +55,7 @@ GET  /api/v1/ledger/verify
 POST /api/v1/principals {ref, name, phone?, dob?, language?}
 ```
 
-Systems use their own secret (shown on the register page): `GET /api/v1/outbox`, `POST /api/v1/propagation/{id}/ack`. Webhooks carry `X-HDP-Signature`, an HMAC-SHA256 of the body with that secret. `check` fails closed on anything unknown. With `emergency=true`, purposes flagged care-related are allowed and reported as `emergency_override`, so care is never blocked on a consent screen.
+Systems that receive changes use their own secret (shown on the register page): `GET /api/v1/outbox`, `POST /api/v1/propagation/{id}/ack`. Webhooks carry `X-HDP-Signature`, an HMAC-SHA256 of the body with that secret. `check` fails closed on anything unknown. With `emergency=true`, purposes flagged care-related are allowed and reported as `emergency_override`, so care is never blocked on a consent screen.
 
 ## Decisions you should know about
 
@@ -55,4 +66,4 @@ Systems use their own secret (shown on the register page): `GET /api/v1/outbox`,
 
 ## Tests
 
-`.venv/bin/python -m pytest` (24 tests: ledger rules, tamper detection, retries and ordering after an outage, API auth, console auth and same-origin, assessment scoring).
+`.venv/bin/python -m pytest` (40 tests: ledger rules, tamper detection, retries and ordering after an outage, key scopes and revocation, plugin transports, upgrading an older database, console auth and same-origin, assessment scoring).

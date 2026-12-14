@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.templating import Jinja2Templates
 
-from . import assessment as asm, config, db, ledger, worker
+from . import apikeys, assessment as asm, config, db, ledger, transports, worker
 
 router = APIRouter()
 tpl = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -92,7 +92,7 @@ def _register_rows(c):
 def register(request: Request, user=Depends(staff), c=Depends(conn)):
     return page(request, "register.html", user, rows=_register_rows(c),
                 systems=c.execute("SELECT * FROM system ORDER BY name").fetchall(),
-                purposes=c.execute("SELECT id, code FROM purpose ORDER BY code").fetchall(),
+                purposes=c.execute("SELECT id, code FROM purpose ORDER BY code").fetchall(), transports=transports.names(),
                 vendors=c.execute("SELECT v.*, s.name AS system FROM vendor v LEFT JOIN system s ON s.id=v.system_id ORDER BY v.name").fetchall(),
                 msg=request.query_params.get("msg"), err=request.query_params.get("err"))
 
@@ -142,19 +142,20 @@ def add_notice(purpose_id: int = Form(...), language: str = Form("en"), text: st
 
 
 @router.post("/register/system", dependencies=[Depends(same_origin)])
-def add_system(name: str = Form(...), kind: str = Form("internal"), webhook_url: str = Form(""),
-               user=Depends(staff), c=Depends(conn)):
+def add_system(name: str = Form(...), kind: str = Form("internal"), transport: str = Form("webhook"),
+               webhook_url: str = Form(""), user=Depends(staff), c=Depends(conn)):
     url = webhook_url.strip()
-    if url and urlparse(url).scheme not in ("http", "https"):
-        return back("/register", err="Webhook URL must start with http:// or https://")
-    secret = ledger.new_secret()
+    if transport not in transports.names():
+        return back("/register", err=f"Unknown transport '{transport}'. Loaded: {', '.join(transports.names())}")
+    if transport == "webhook" and urlparse(url).scheme not in ("http", "https"):
+        return back("/register", err="The webhook transport needs a URL starting with http:// or https://")
     try:
-        c.execute("INSERT INTO system(name,kind,webhook_url,secret) VALUES (?,?,?,?)",
-                  (name.strip(), kind.strip() or "internal", url or None, secret))
+        c.execute("INSERT INTO system(name,kind,transport,webhook_url,secret) VALUES (?,?,?,?,?)",
+                  (name.strip(), kind.strip() or "internal", transport, url or None, ledger.new_secret()))
     except Exception as e:
         return back("/register", err=f"Could not add system: {e}")
-    db.audit(c, user, "system.add", name)
-    return back("/register", msg=f"System added. Its secret is shown on the register page.")
+    db.audit(c, user, "system.add", f"{name} transport={transport}")
+    return back("/register", msg="System added. Its secret is shown on the register page.")
 
 
 @router.post("/register/link", dependencies=[Depends(same_origin)])
@@ -295,3 +296,32 @@ def assessment_report(aid: int, request: Request, user=Depends(staff), c=Depends
     if not a:
         raise HTTPException(404, "No such assessment")
     return page(request, "assessment_report.html", user, a=a, r=asm.score(json.loads(a["answers"])))
+
+
+# ---- API keys ------------------------------------------------------------------------------
+
+@router.get("/keys", response_class=HTMLResponse)
+def keys(request: Request, user=Depends(staff), c=Depends(conn)):
+    return page(request, "keys.html", user, rows=c.execute("SELECT * FROM api_key ORDER BY id DESC").fetchall(),
+                scopes=apikeys.SCOPES, bootstrap=bool(config.bootstrap_api_key()), new=None,
+                msg=request.query_params.get("msg"), err=request.query_params.get("err"))
+
+
+@router.post("/keys", dependencies=[Depends(same_origin)], response_class=HTMLResponse)
+def create_key(request: Request, name: str = Form(...), scope: str = Form("check"), user=Depends(staff), c=Depends(conn)):
+    try:
+        token = apikeys.create(c, name, scope)
+    except ValueError as e:
+        return back("/keys", err=str(e))
+    db.audit(c, user, "apikey.create", f"{name.strip()[:80]} scope={scope}")
+    # Rendered directly (not redirected) so the token is shown exactly once and never lands in a URL or history.
+    return page(request, "keys.html", user, rows=c.execute("SELECT * FROM api_key ORDER BY id DESC").fetchall(),
+                scopes=apikeys.SCOPES, bootstrap=bool(config.bootstrap_api_key()), new={"name": name, "token": token},
+                msg=None, err=None)
+
+
+@router.post("/keys/{kid}/revoke", dependencies=[Depends(same_origin)])
+def revoke_key(kid: int, user=Depends(staff), c=Depends(conn)):
+    ok = apikeys.revoke(c, kid)
+    db.audit(c, user, "apikey.revoke", str(kid))
+    return back("/keys", msg="Key revoked" if ok else "No such live key")

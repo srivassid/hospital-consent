@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import config, db
+from . import config, db, transports
 from .ledger import now
 
 
@@ -20,8 +20,7 @@ def payload(c, prop) -> dict:
             "purpose": e["purpose_code"], "action": e["action"], "at": e["at"], "hash": e["hash"]}
 
 
-def sign(secret: str, body: bytes) -> str:
-    return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+sign = transports.sign
 
 
 def _later(attempts: int) -> str:
@@ -30,21 +29,25 @@ def _later(attempts: int) -> str:
 
 
 def deliver_due(c, client: httpx.Client | None = None) -> dict:
-    """Try every due webhook delivery once. Pull-only systems (no webhook_url) are left for /outbox."""
+    """Try every due delivery once, through each system's transport. Pull systems are left for /outbox."""
     own = client is None
     client = client or httpx.Client(timeout=8)
     stats = {"delivered": 0, "retry": 0, "failed": 0}
     try:
-        rows = c.execute("""SELECT pr.*, s.webhook_url, s.secret FROM propagation pr JOIN system s ON s.id=pr.system_id
-                            WHERE pr.status='pending' AND s.webhook_url IS NOT NULL AND s.webhook_url!=''
-                            AND pr.next_attempt<=? ORDER BY pr.id""", (now(),)).fetchall()
+        rows = c.execute("""SELECT pr.*, s.name AS sname, s.kind, s.transport, s.webhook_url, s.secret FROM propagation pr
+                            JOIN system s ON s.id=pr.system_id
+                            WHERE pr.status='pending' AND s.transport!='pull' AND pr.next_attempt<=? ORDER BY pr.id""",
+                         (now(),)).fetchall()
         for r in rows:
-            body = json.dumps(payload(c, r), sort_keys=True).encode()
+            event = payload(c, r)
+            body = json.dumps(event, sort_keys=True).encode()
             try:
-                resp = client.post(r["webhook_url"], content=body, headers={
-                    "Content-Type": "application/json", "X-HDP-Signature": sign(r["secret"], body)})
-                resp.raise_for_status()
-            except Exception as exc:  # network error or non-2xx
+                send = transports.get(r["transport"])
+                if send is None:
+                    raise RuntimeError(f"transport '{r['transport']}' is not loaded (check HDP_PLUGINS)")
+                send({"name": r["sname"], "kind": r["kind"], "webhook_url": r["webhook_url"], "secret": r["secret"]},
+                     event, body, client)
+            except Exception as exc:  # network error, non-2xx, or a plugin failure
                 n = r["attempts"] + 1
                 if n >= config.MAX_ATTEMPTS:
                     c.execute("UPDATE propagation SET status='failed', attempts=?, last_error=? WHERE id=?",
@@ -67,6 +70,7 @@ def deliver_due(c, client: httpx.Client | None = None) -> dict:
 
 def start_background(interval: float = 5.0) -> threading.Thread:
     def loop():
+        transports.load_plugins()
         while True:
             try:
                 c = db.connect()

@@ -30,8 +30,9 @@ def main():
         ledger.publish_notice(c, pid, "en", text)
     pid = c.execute("SELECT id FROM purpose WHERE code='marketing_sms'").fetchone()["id"]
     ledger.publish_notice(c, pid, "hi", "हम आपको स्वास्थ्य शिविर और ऑफ़र के संदेश SMS से भेजना चाहते हैं। यह वैकल्पिक है और आपके इलाज पर असर नहीं डालता। आप कभी भी इसे रोक सकते हैं।")
-    for name, kind, url in [("CRM", "vendor", "http://127.0.0.1:9001/hook"), ("HIS", "internal", None)]:
-        c.execute("INSERT INTO system(name,kind,webhook_url,secret) VALUES (?,?,?,?)", (name, kind, url, ledger.new_secret()))
+    for name, kind, transport, url in [("CRM", "vendor", "webhook", "http://127.0.0.1:9001/hook"), ("HIS", "internal", "pull", None)]:
+        c.execute("INSERT INTO system(name,kind,transport,webhook_url,secret) VALUES (?,?,?,?,?)",
+                  (name, kind, transport, url, ledger.new_secret()))
     crm = c.execute("SELECT id FROM system WHERE name='CRM'").fetchone()["id"]
     his = c.execute("SELECT id FROM system WHERE name='HIS'").fetchone()["id"]
     for code in ("marketing_sms", "follow_up_reminders"):

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}<h1>API keys</h1>
+<p class="mut">Give each integration its own key with the least scope it needs, so one can be revoked without breaking the others.
+<b>check</b>: ask whether a purpose may proceed and read records. <b>consent</b>: also record grants and withdrawals. <b>admin</b>: everything.</p>
+{% if new %}<div class="flash m"><b>{{ new.name }}</b>: copy this key now. It is stored only as a hash and cannot be shown again.<br><code>{{ new.token }}</code></div>{% endif %}
+{% if bootstrap %}<div class="card warn">An <code>HDP_API_KEY</code> environment key is also active with admin scope. Prefer named keys and remove it when you can.</div>{% endif %}
+<table><tr><th>Name</th><th>Key</th><th>Scope</th><th>Last used</th><th></th></tr>
+{% for k in rows %}<tr><td>{{ k.name }}</td><td><code>{{ k.prefix }}…</code></td><td>{{ k.scope }}</td><td>{{ k.last_used_at or 'never' }}</td>
+<td>{% if k.revoked_at %}<span class="mut">revoked {{ k.revoked_at }}</span>{% else %}<form method="post" action="/keys/{{ k.id }}/revoke"><button class="alt bad" style="color:#fff">Revoke</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">No keys yet.</td></tr>{% endfor %}</table>
+<h2>Create a key</h2><form class="card" method="post" action="/keys"><div class="row"><div><label>Name (who or what uses it)</label><input name="name" required placeholder="billing system"></div>
+<div><label>Scope</label><select name="scope">{% for s in scopes %}<option>{{ s }}</option>{% endfor %}</select></div><button>Create</button></div></form>{% endblock %}

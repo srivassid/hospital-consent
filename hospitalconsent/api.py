@@ -4,7 +4,7 @@ import hmac
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
-from . import config, db, ledger, worker
+from . import apikeys, db, ledger, worker
 
 router = APIRouter(prefix="/api/v1")
 
@@ -21,9 +21,16 @@ def _bearer(h: str | None) -> str:
     return (h or "").removeprefix("Bearer ").strip()
 
 
-def api_auth(authorization: str | None = Header(None)):
-    if not hmac.compare_digest(_bearer(authorization), config.api_key()):
-        raise HTTPException(401, "Bad or missing API key", headers={"WWW-Authenticate": "Bearer"})
+def need(scope: str):
+    """Dependency: require a live API key with at least this scope."""
+    def dep(authorization: str | None = Header(None), c=Depends(conn)):
+        key = apikeys.verify(c, _bearer(authorization))
+        if not key:
+            raise HTTPException(401, "Bad or missing API key", headers={"WWW-Authenticate": "Bearer"})
+        if not apikeys.allows(key["scope"], scope):
+            raise HTTPException(403, f"This key's scope ({key['scope']}) cannot do that; needs '{scope}'")
+        return key
+    return dep
 
 
 def system_auth(authorization: str | None = Header(None), c=Depends(conn)):
@@ -59,12 +66,12 @@ def _ids(c, principal: str, purpose: str):
     return p["id"], pu["id"]
 
 
-@router.get("/check", dependencies=[Depends(api_auth)])
+@router.get("/check", dependencies=[Depends(need("check"))])
 def check(principal: str, purpose: str, emergency: bool = False, c=Depends(conn)):
     return ledger.check(c, principal, purpose, emergency)
 
 
-@router.post("/principals", status_code=201, dependencies=[Depends(api_auth)])
+@router.post("/principals", status_code=201, dependencies=[Depends(need("consent"))])
 def add_principal(body: PrincipalIn, c=Depends(conn)):
     try:
         c.execute("INSERT INTO principal(ref,name,phone,dob,language) VALUES (?,?,?,?,?)",
@@ -75,7 +82,7 @@ def add_principal(body: PrincipalIn, c=Depends(conn)):
     return {"ref": body.ref}
 
 
-@router.post("/consents", dependencies=[Depends(api_auth)])
+@router.post("/consents", dependencies=[Depends(need("consent"))])
 def record_consent(body: ConsentIn, c=Depends(conn)):
     pid, uid = _ids(c, body.principal, body.purpose)
     try:
@@ -87,7 +94,7 @@ def record_consent(body: ConsentIn, c=Depends(conn)):
     return {"created": created, "seq": ev["seq"], "action": ev["action"], "hash": ev["hash"], "at": ev["at"]}
 
 
-@router.get("/consents/{principal}", dependencies=[Depends(api_auth)])
+@router.get("/consents/{principal}", dependencies=[Depends(need("check"))])
 def list_consents(principal: str, c=Depends(conn)):
     p = c.execute("SELECT id FROM principal WHERE ref=?", (principal,)).fetchone()
     if not p:
@@ -98,12 +105,12 @@ def list_consents(principal: str, c=Depends(conn)):
            WHERE e.principal_id=? ORDER BY e.seq""", (p["id"],))]
 
 
-@router.get("/ledger/verify", dependencies=[Depends(api_auth)])
+@router.get("/ledger/verify", dependencies=[Depends(need("check"))])
 def verify(c=Depends(conn)):
     return ledger.verify_chain(c)
 
 
-@router.post("/propagation/run", dependencies=[Depends(api_auth)])
+@router.post("/propagation/run", dependencies=[Depends(need("consent"))])
 def run_now(c=Depends(conn)):
     return worker.deliver_due(c)
 

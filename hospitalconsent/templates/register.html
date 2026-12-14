@@ -23,12 +23,13 @@
 <label>Notice text (a published version can never be edited; publish a new one)</label><textarea name="text" required></textarea><button>Publish</button></form>
 
 <h2>Systems</h2>
-<table><tr><th>System</th><th>Kind</th><th>Delivery</th><th>Secret (for signature check, ack and pull)</th></tr>
-{% for s in systems %}<tr><td>{{ s.name }}</td><td>{{ s.kind }}</td><td>{{ s.webhook_url or 'pull from /api/v1/outbox' }}</td><td><code>{{ s.secret }}</code></td></tr>
+<table><tr><th>System</th><th>Kind</th><th>Transport</th><th>Secret (for signature check, ack and pull)</th></tr>
+{% for s in systems %}<tr><td>{{ s.name }}</td><td>{{ s.kind }}</td><td>{{ s.transport }}{% if s.webhook_url %}<br><span class="mut">{{ s.webhook_url }}</span>{% elif s.transport=='pull' %}<br><span class="mut">pulls /api/v1/outbox</span>{% endif %}</td><td><code>{{ s.secret }}</code></td></tr>
 {% else %}<tr><td colspan="4" class="mut">None yet.</td></tr>{% endfor %}</table>
 <form class="card" method="post" action="/register/system"><div class="row">
 <div><label>Name</label><input name="name" required placeholder="CRM"></div><div><label>Kind</label><input name="kind" value="internal" style="width:110px"></div>
-<div><label>Webhook URL (optional)</label><input name="webhook_url" placeholder="http://localhost:9001/hook" style="width:280px"></div><button>Add system</button></div></form>
+<div><label>Transport</label><select name="transport">{% for t in transports %}<option {{ "selected" if t=="webhook" }}>{{ t }}</option>{% endfor %}</select></div>
+<div><label>Webhook URL (webhook transport)</label><input name="webhook_url" placeholder="http://localhost:9001/hook" style="width:280px"></div><button>Add system</button></div></form>
 <form class="card" method="post" action="/register/link"><div class="row"><div><label>System</label><select name="system_id">{% for s in systems %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
 <div><label>receives consent changes for</label><select name="purpose_id">{% for p in purposes %}<option value="{{ p.id }}">{{ p.code }}</option>{% endfor %}</select></div><button>Link</button></div></form>
 

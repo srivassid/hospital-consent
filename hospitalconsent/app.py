@@ -2,11 +2,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import api, console, worker
+from . import api, console, transports, worker
 
 
 @asynccontextmanager
 async def lifespan(app):
+    transports.load_plugins()
     worker.start_background()
     yield
 

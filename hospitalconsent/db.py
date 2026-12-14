@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS notice_version (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
 CREATE TABLE IF NOT EXISTS system (
   id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, kind TEXT NOT NULL DEFAULT 'internal',
-  webhook_url TEXT, secret TEXT NOT NULL);   -- no webhook_url = system pulls from /api/v1/outbox
+  transport TEXT NOT NULL DEFAULT 'webhook',   -- 'webhook', 'pull', or a name registered by a plugin
+  webhook_url TEXT, secret TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS system_purpose (
   system_id INTEGER NOT NULL REFERENCES system(id), purpose_id INTEGER NOT NULL REFERENCES purpose(id),
   PRIMARY KEY (system_id, purpose_id));
@@ -49,6 +50,9 @@ CREATE TABLE IF NOT EXISTS propagation (
 CREATE INDEX IF NOT EXISTS ix_prop_due ON propagation(status, next_attempt);
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS api_key (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, scope TEXT NOT NULL CHECK (scope IN ('check','consent','admin')),
+  key_hash TEXT UNIQUE NOT NULL, prefix TEXT NOT NULL, created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT);
 CREATE TABLE IF NOT EXISTS assessment (
   id INTEGER PRIMARY KEY, hospital TEXT NOT NULL, answers TEXT NOT NULL, score REAL NOT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
@@ -79,6 +83,9 @@ def connect() -> sqlite3.Connection:
     c.execute("PRAGMA journal_mode=WAL")
     if path not in _ready:
         c.executescript(SCHEMA)
+        if "transport" not in {r[1] for r in c.execute("PRAGMA table_info(system)")}:  # databases from v0.1
+            c.execute("ALTER TABLE system ADD COLUMN transport TEXT NOT NULL DEFAULT 'webhook'")
+            c.execute("UPDATE system SET transport='pull' WHERE webhook_url IS NULL OR webhook_url=''")
         _ready.add(path)
     return c
 
