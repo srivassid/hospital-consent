@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block body %}<h1>Patients</h1>
+<form class="row" method="get"><div><input name="q" value="{{ q }}" placeholder="Search UHID or name"></div><button class="alt">Search</button></form>
+<table style="margin-top:12px"><tr><th>UHID</th><th>Name</th><th>Age</th><th>Language</th></tr>
+{% for p in rows %}<tr><td><a href="/patients/{{ p.ref }}">{{ p.ref }}</a></td><td>{{ p.name }}</td><td>{{ age(p.dob) if p.dob else '—' }}</td><td>{{ p.language }}</td></tr>
+{% else %}<tr><td colspan="4" class="mut">No patients.</td></tr>{% endfor %}</table>
+<h2>Register a patient</h2><p class="mut">Use synthetic data until a processing agreement is signed.</p>
+<form class="card" method="post" action="/patients"><div class="row"><div><label>UHID</label><input name="ref" required></div><div><label>Name</label><input name="name" required></div>
+<div><label>Phone</label><input name="phone"></div><div><label>Date of birth</label><input name="dob" type="date"></div><div><label>Language</label><input name="language" value="en" style="width:70px"></div><button>Add</button></div></form>{% endblock %}

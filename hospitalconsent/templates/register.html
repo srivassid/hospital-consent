@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% block body %}<h1>Register of purposes, systems and vendors</h1>
+<p class="mut">Each purpose has a lawful basis, a retention rule and the systems that receive its consent changes. <a href="/register/ropa.csv">Export as CSV</a>.</p>
+<table><tr><th>Purpose</th><th>Basis</th><th>Data</th><th>Retention</th><th>Systems / vendors</th><th>Notices</th></tr>
+{% for r in rows %}<tr><td><b>{{ r.p.code }}</b><br>{{ r.p.name }}{% if r.p.is_marketing %}<br><span class="tag">marketing</span>{% endif %}{% if r.p.care_related %} <span class="tag">care</span>{% endif %}</td>
+<td>{{ r.p.basis }}</td><td>{{ r.p.data_categories }}</td><td>{% if r.p.retention_days %}{{ r.p.retention_days }} days{% endif %}<br><span class="mut">{{ r.p.retention_rule }}</span></td>
+<td>{{ r.systems|join(', ') or '—' }}<br><span class="mut">{{ r.vendors|join(', ') }}</span></td>
+<td>{% for n in r.notices %}{{ n.language }} <code>{{ n.content_hash[:8] }}</code><br>{% else %}{% if r.p.basis=='consent' %}<span class="bad">none</span>{% else %}—{% endif %}{% endfor %}</td></tr>
+{% else %}<tr><td colspan="6" class="mut">No purposes yet.</td></tr>{% endfor %}</table>
+
+<h2>Add a purpose</h2><form class="card" method="post" action="/register/purpose"><div class="row">
+<div><label>Code</label><input name="code" required placeholder="marketing_sms"></div>
+<div><label>Name</label><input name="name" required></div>
+<div><label>Lawful basis</label><select name="basis"><option>consent</option><option>medical_emergency</option><option>legal_obligation</option><option>legitimate_use_other</option></select></div>
+<div><label>Data categories</label><input name="data_categories" placeholder="contact, diagnosis"></div>
+<div><label>Retention (days)</label><input name="retention_days" type="number" min="0" style="width:110px"></div></div>
+<label>Retention rule</label><input name="retention_rule" style="width:100%" placeholder="e.g. medical records kept as the law requires; erasure refused with reason recorded">
+<p><label style="display:inline"><input type="checkbox" name="is_marketing"> marketing or tracking</label> &nbsp; <label style="display:inline"><input type="checkbox" name="care_related"> care-related (emergency may proceed)</label></p>
+<button>Add purpose</button></form>
+
+<h2>Publish a notice version</h2><form class="card" method="post" action="/register/notice"><div class="row">
+<div><label>Purpose</label><select name="purpose_id">{% for p in purposes %}<option value="{{ p.id }}">{{ p.code }}</option>{% endfor %}</select></div>
+<div><label>Language</label><input name="language" value="en" style="width:80px"></div></div>
+<label>Notice text (a published version can never be edited; publish a new one)</label><textarea name="text" required></textarea><button>Publish</button></form>
+
+<h2>Systems</h2>
+<table><tr><th>System</th><th>Kind</th><th>Delivery</th><th>Secret (for signature check, ack and pull)</th></tr>
+{% for s in systems %}<tr><td>{{ s.name }}</td><td>{{ s.kind }}</td><td>{{ s.webhook_url or 'pull from /api/v1/outbox' }}</td><td><code>{{ s.secret }}</code></td></tr>
+{% else %}<tr><td colspan="4" class="mut">None yet.</td></tr>{% endfor %}</table>
+<form class="card" method="post" action="/register/system"><div class="row">
+<div><label>Name</label><input name="name" required placeholder="CRM"></div><div><label>Kind</label><input name="kind" value="internal" style="width:110px"></div>
+<div><label>Webhook URL (optional)</label><input name="webhook_url" placeholder="http://localhost:9001/hook" style="width:280px"></div><button>Add system</button></div></form>
+<form class="card" method="post" action="/register/link"><div class="row"><div><label>System</label><select name="system_id">{% for s in systems %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+<div><label>receives consent changes for</label><select name="purpose_id">{% for p in purposes %}<option value="{{ p.id }}">{{ p.code }}</option>{% endfor %}</select></div><button>Link</button></div></form>
+
+<h2>Vendors</h2>
+<table><tr><th>Vendor</th><th>System</th><th>Agreement</th><th>Expires</th></tr>
+{% for v in vendors %}<tr><td>{{ v.name }}</td><td>{{ v.system or '—' }}</td><td>{{ v.agreement_ref }}</td><td>{{ v.agreement_expiry or '' }}</td></tr>
+{% else %}<tr><td colspan="4" class="mut">None yet.</td></tr>{% endfor %}</table>
+<form class="card" method="post" action="/register/vendor"><div class="row"><div><label>Vendor</label><input name="name" required></div>
+<div><label>System</label><select name="system_id"><option value="">—</option>{% for s in systems %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+<div><label>Agreement ref</label><input name="agreement_ref"></div><div><label>Expiry</label><input name="agreement_expiry" type="date"></div><button>Add vendor</button></div></form>
+{% endblock %}

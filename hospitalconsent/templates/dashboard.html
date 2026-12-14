@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block body %}<h1>Overview</h1>
+<div class="grid">{% for k,v in counts.items() %}<div class="card"><div class="num">{{ v }}</div><div class="mut">{{ k }}</div></div>{% endfor %}</div>
+<h2>Evidence</h2>
+<div class="card">Consent ledger hash chain:
+{% if chain.ok %}<b class="ok">intact</b> — {{ chain.events }} events{% if chain.head %}, head <code>{{ chain.head[:16] }}…</code>{% endif %}
+{% else %}<b class="bad">BROKEN at event {{ chain.broken_at }} ({{ chain.why }})</b>{% endif %}
+· <a href="/audit">audit trail</a> · <a href="/register/ropa.csv">export record of processing</a></div>
+<h2>Withdrawal propagation</h2>
+<div class="card">{% for s in ['pending','delivered','acked','failed'] %}<span class="tag">{{ s }}: {{ prop.get(s,0) }}</span> {% endfor %}
+{% if overdue %}<p class="warn">{{ overdue }} delivered but not acknowledged for over an hour.</p>{% endif %}
+{% if prop.get('failed') %}<p class="bad">{{ prop.get('failed') }} gave up after repeated failures: a system may still be using data after a withdrawal.</p>{% endif %}
+<a href="/propagation">Details</a></div>
+<h2>Needs attention</h2><div class="card">
+{% if no_notice %}<p class="warn">Consent purposes with no published notice (consent cannot be captured): {{ no_notice|join(', ') }}</p>{% endif %}
+{% for v in expiring %}<p class="warn">Vendor agreement for {{ v.name }} expires {{ v.agreement_expiry }}</p>{% endfor %}
+{% for r in reconsent %}<p class="warn"><a href="/patients/{{ r.ref }}">{{ r.name }}</a> is now an adult and {{ r.purposes }} consent(s) came from a guardian: ask again.</p>{% endfor %}
+{% if not (no_notice or expiring or reconsent) %}<span class="mut">Nothing outstanding.</span>{% endif %}</div>{% endblock %}

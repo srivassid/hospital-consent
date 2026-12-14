@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block body %}<h1>{{ p.name }} <span class="mut">{{ p.ref }}</span></h1>
+<p class="mut">{% if p.dob %}Age {{ age }}{% if minor %} — <b class="warn">under 18: guardian consent required</b>{% endif %}{% else %}No date of birth on record: age cannot be checked.{% endif %} · language {{ p.language }}</p>
+<table><tr><th>Purpose</th><th>Basis</th><th>Status now</th><th>Action</th></tr>
+{% for x in purposes %}<tr><td><b>{{ x.p.code }}</b><br><span class="mut">{{ x.p.name }}</span></td><td>{{ x.p.basis }}</td>
+<td>{% if x.check.allowed %}<b class="ok">allowed</b>{% else %}<b class="bad">not allowed</b>{% endif %}<br><span class="mut">{{ x.check.reason }}</span></td>
+<td>{% if x.p.basis=='consent' %}<form method="post" action="/patients/{{ p.ref }}/consent" class="row">
+<input type="hidden" name="purpose_id" value="{{ x.p.id }}">
+<select name="channel">{% for c in channels %}<option>{{ c }}</option>{% endfor %}</select>
+{% if minor and reps %}<select name="representative_id">{% for r in reps %}<option value="{{ r.id }}">guardian: {{ r.name }}</option>{% endfor %}</select>{% endif %}
+{% if x.ev and x.ev.action=='granted' %}<button class="bad" name="action" value="withdrawn">Withdraw</button>{% else %}<button name="action" value="granted">Record consent</button>{% endif %}</form>
+{% else %}<span class="mut">no consent needed</span>{% endif %}</td></tr>{% endfor %}</table>
+<h2>Guardians</h2>
+{% for r in reps %}<div class="card">{{ r.name }} ({{ r.relation }}) · proof checked: {{ r.proof }}</div>{% else %}<p class="mut">None recorded.</p>{% endfor %}
+<form class="card" method="post" action="/patients/{{ p.ref }}/guardian"><div class="row"><div><label>Name</label><input name="name" required></div><div><label>Relation</label><input name="relation" required placeholder="mother"></div>
+<div><label>Proof checked</label><input name="proof" required placeholder="Aadhaar sighted + birth certificate"></div><button class="alt">Add guardian</button></div></form>
+<h2>History</h2><table><tr><th>#</th><th>When</th><th>Purpose</th><th>Event</th><th>Channel</th><th>By</th><th>Notice</th><th>Hash</th></tr>
+{% for e in history %}<tr><td>{{ e.seq }}</td><td>{{ e.at }}</td><td>{{ e.purpose }}</td><td>{{ e.action }}</td><td>{{ e.channel }}</td><td>{{ e.actor }}</td><td>{{ e.language or '' }} {{ e.nh or '' }}</td><td><code>{{ e.hash[:10] }}</code></td></tr>
+{% else %}<tr><td colspan="8" class="mut">No consent events.</td></tr>{% endfor %}</table>{% endblock %}

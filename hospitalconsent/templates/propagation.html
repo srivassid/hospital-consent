@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block body %}<h1>Withdrawal propagation</h1>
+<p class="mut">Every consent change is queued for each system linked to the purpose. A change counts as done only when the system acknowledges it.</p>
+<form method="post" action="/propagation/run"><button>Deliver due items now</button></form>
+<table style="margin-top:12px"><tr><th>#</th><th>System</th><th>Event</th><th>Status</th><th>Tries</th><th>Detail</th></tr>
+{% for r in rows %}<tr><td>{{ r.id }}</td><td>{{ r.system }}</td><td>#{{ r.seq }} {{ r.action }} · {{ r.purpose }} · {{ r.patient }}</td>
+<td>{% if r.status=='acked' %}<b class="ok">acked</b>{% elif r.status=='failed' %}<b class="bad">failed</b>{% elif r.overdue %}<b class="warn">no ack (overdue)</b>{% else %}{{ r.status }}{% endif %}</td>
+<td>{{ r.attempts }}</td><td class="mut">{{ r.last_error or ('awaiting pull' if r.status=='pending' and not r.webhook_url else '') }}</td></tr>
+{% else %}<tr><td colspan="6" class="mut">Nothing queued yet.</td></tr>{% endfor %}</table>{% endblock %}

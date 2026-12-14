@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}<h1>DPDP gap assessment</h1>
+<p class="mut">{{ questions|length }} questions, about ten minutes. Answer for what happens today, not what is planned.</p>
+<form method="post" action="/assessment"><div class="card"><label>Hospital</label><input name="hospital" required style="width:320px"></div>
+{% set ns = namespace(area='') %}{% for id, area, text, w, fix in questions %}{% if area != ns.area %}<h2>{{ area }}</h2>{% set ns.area = area %}{% endif %}
+<div class="card"><div>{{ text }}</div><div style="margin-top:6px">{% for v in ['yes','partial','no'] %}<label style="display:inline;margin-right:16px;color:var(--ink)"><input type="radio" name="{{ id }}" value="{{ v }}" {{ 'checked' if v=='no' }}> {{ v }}</label>{% endfor %}</div></div>{% endfor %}
+<button style="margin-top:14px">Score it</button></form>
+{% if past %}<h2>Earlier assessments</h2><table><tr><th>Hospital</th><th>Score</th><th>Date</th></tr>{% for a in past %}<tr><td><a href="/assessment/{{ a.id }}">{{ a.hospital }}</a></td><td>{{ a.score }}</td><td>{{ a.created_at }}</td></tr>{% endfor %}</table>{% endif %}{% endblock %}

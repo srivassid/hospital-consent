@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block body %}<h1>{{ a.hospital }}</h1>
+<div class="card"><div class="num">{{ r.score }}<span class="mut"> / 100</span></div><div class="mut">Weighted readiness against the checklist, {{ a.created_at }}</div></div>
+<h2>By area</h2>{% for x in r.areas %}<div style="margin:8px 0"><div>{{ x.area }} <span class="mut">{{ x.score }}%</span></div><div class="bar"><i style="width:{{ x.score }}%"></i></div></div>{% endfor %}
+<h2>Gaps, most serious first</h2>
+{% for g in r.gaps %}<div class="card"><span class="tag">{{ g.area }}</span> <span class="tag">{{ g.answer }}</span> <span class="tag">weight {{ g.weight }}</span><p style="margin:6px 0"><b>{{ g.question }}</b></p><p style="margin:0">Fix: {{ g.fix }}</p></div>
+{% else %}<p>No gaps against this checklist.</p>{% endfor %}
+<p class="mut">This is a self-assessment, not legal advice. Have a privacy lawyer confirm the legal points before relying on them.</p>
+<p><button class="alt" onclick="window.print()">Print</button> <a href="/assessment">Back</a></p>{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block body %}<h1>Audit trail</h1>
+<p>Consent ledger chain: {% if chain.ok %}<b class="ok">intact</b> ({{ chain.events }} events){% else %}<b class="bad">broken at event {{ chain.broken_at }}</b>{% endif %}. This log cannot be edited or deleted; keep it at least a year.</p>
+<table><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr>
+{% for r in rows %}<tr><td>{{ r.at }}</td><td>{{ r.actor }}</td><td>{{ r.action }}</td><td>{{ r.detail }}</td></tr>{% else %}<tr><td colspan="4" class="mut">Empty.</td></tr>{% endfor %}</table>{% endblock %}

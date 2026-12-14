@@ -1,0 +1,18 @@
+[project]
+name = "hospitalconsent"
+version = "0.1.0"
+description = "Consent ledger for hospital DPDP compliance: notice, consent, withdrawal propagation, audit evidence"
+requires-python = ">=3.11"
+dependencies = ["fastapi", "uvicorn[standard]", "jinja2", "httpx", "python-multipart"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["hospitalconsent*"]
+
+[tool.setuptools.package-data]
+hospitalconsent = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
